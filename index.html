@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ley de Moore y Arquitectura FPGA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* Forzar tipografía Times New Roman en toda la aplicación */
+        * {
+            font-family: 'Times New Roman', Times, serif !important;
+        }
+
+        body { 
+            background-color: #ffffff; 
+            color: #1f2937; 
+        }
+        
+        /* Animaciones del Microchip (Ley de Moore) */
+        #silicon-die {
+            background-color: #0f172a;
+            background-image: radial-gradient(#3b82f6 15%, transparent 16%), radial-gradient(#3b82f6 15%, transparent 16%);
+            background-position: 0 0, 10px 10px;
+            transition: background-size 0.5s ease-in-out;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        /* Botones LUT interactivos */
+        .lut-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            user-select: none;
+        }
+        .lut-btn:active { transform: scale(0.90); }
+        
+        .lut-1 {
+            background: linear-gradient(135deg, #10b981, #047857) !important;
+            color: white !important;
+            border-color: #064e3b !important;
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.4), inset 0 2px 4px rgba(255,255,255,0.3);
+        }
+        
+        .lut-0 {
+            background: #f1f5f9 !important;
+            color: #64748b !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        /* Deslizadores personalizados */
+        input[type=range] {
+            -webkit-appearance: none; width: 100%; background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 24px; width: 24px; border-radius: 50%;
+            background: #ffffff; cursor: pointer; margin-top: -8px; border: 3px solid #3b82f6;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3); transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.1); }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 8px; cursor: pointer; background: linear-gradient(90deg, #93c5fd, #3b82f6, #1e3a8a); border-radius: 999px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f8fafc; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .shadow-soft { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01); }
+
+        /* Estilos Quiz */
+        .quiz-option { transition: all 0.2s; }
+        .quiz-option:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); border-color: #6366f1; }
+        .quiz-correct { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #166534 !important; }
+        .quiz-wrong { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b !important; }
+        
+        /* Olas de fondo para diseño */
+        .bg-wave {
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='20' viewBox='0 0 100 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M21.184 20c.302-1.57.447-3.179.447-4.828 0-11.83-8.816-21.758-20.306-23.754-.424-.074-.852-.13-1.285-.172V-9.5c11.66 1.832 20.658 11.895 20.658 24.168 0 1.705-.152 3.376-.443 5.002h.93z' fill='%23e0e7ff' fill-opacity='0.4' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-white">
+
+    <!-- Pantalla de Inicio / Autenticación -->
+    <div id="welcome-screen" class="fixed inset-0 bg-gray-50/90 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+        <div class="max-w-md w-full bg-white rounded-2xl shadow-2xl border border-gray-100 p-8 text-center relative overflow-hidden bg-wave">
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600"></div>
+            
+            <h1 class="text-2xl font-bold text-indigo-900 mb-2 uppercase tracking-wide mt-2">Práctica de Laboratorio</h1>
+            <h2 class="text-xl font-bold text-gray-800 mb-6">Ley de Moore y Arquitectura FPGA</h2>
+            
+            <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-4 mb-6 relative z-10">
+                <label for="student-name" class="block text-left text-sm font-bold text-indigo-900 mb-2">Ingrese su nombre completo para iniciar:</label>
+                <input type="text" id="student-name" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all text-gray-800 font-bold" placeholder="Ej. Luisa Fernanda Torres">
+                <p id="name-error" class="text-red-500 text-xs text-left mt-2 hidden font-bold">⚠️ Por favor, ingrese su nombre para continuar con la práctica.</p>
+            </div>
+
+            <button type="button" id="btn-enter" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-xl shadow-md transition-all hover:-translate-y-0.5 mb-6 text-lg relative z-10">
+                Ingresar al Laboratorio
+            </button>
+
+            <div class="border-t border-gray-200 pt-5 mt-2">
+                <p class="text-xs text-gray-500 uppercase tracking-widest font-bold mb-1">Autoría y Diseño Pedagógico:</p>
+                <p class="text-md text-indigo-900 font-bold">Aslin Gonzalo Botello Plata</p>
+                <p class="text-xs text-gray-500 mt-1">Universidad de La Guajira</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Encabezado -->
+    <header class="bg-white border-b border-gray-100 shadow-sm p-4 flex justify-between items-center z-20 relative">
+        <div class="flex flex-col">
+            <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-800 to-cyan-600 uppercase tracking-wide drop-shadow-sm">
+                Evolución y Hardware Reconfigurable
+            </h1>
+            <p class="text-gray-500 text-sm italic font-semibold">Simulador de Moore y Sintetizador LUT FPGA</p>
+        </div>
+        <div class="flex items-center gap-6">
+            <div id="student-badge" class="hidden flex-col text-right">
+                <span class="text-xs text-gray-500 uppercase font-bold tracking-wider">Estudiante en sesión</span>
+                <span class="text-sm font-bold text-indigo-700" id="display-name"></span>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" id="btnNextAction" class="px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-bold shadow-md shadow-cyan-500/30 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 rounded-xl flex items-center gap-2">
+                    <span id="btnNextActionText">Siguiente: Evaluación</span>
+                    <svg id="btnNextActionIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace / Área Principal -->
+    <main class="flex-1 overflow-hidden relative bg-gray-50">
+        
+        <!-- VISTA DE SIMULACIÓN -->
+        <div id="sim-view" class="absolute inset-0 flex flex-col lg:flex-row p-6 gap-8 overflow-y-auto transition-opacity duration-500">
+            
+            <!-- Columna Principal -->
+            <div class="flex-1 flex flex-col gap-6">
+                
+                <!-- Módulo 1: Máquina del Tiempo de la Ley de Moore -->
+                <div class="bg-white rounded-2xl shadow-soft border border-blue-100 p-6 relative">
+                    <div class="absolute -top-3.5 left-6 bg-gradient-to-r from-blue-700 to-blue-500 text-white px-4 py-1 rounded-full font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        Evolución Histórica: La Ley de Moore
+                    </div>
+                    
+                    <div class="flex flex-col md:flex-row gap-8 mt-4 items-center">
+                        <div class="w-full md:w-1/2 flex flex-col gap-4">
+                            <p class="text-sm text-gray-600 text-justify">
+                                Formulada por Gordon Moore en 1965, establece que <strong>el número de transistores en un microprocesador se duplica aproximadamente cada dos años</strong>, reduciendo su tamaño y costo. Usa el deslizador para viajar en el tiempo.
+                            </p>
+                            
+                            <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                                <div class="flex justify-between text-indigo-900 font-bold mb-4 text-xl">
+                                    <span>Año: <span id="moore-year" class="text-blue-600">1971</span></span>
+                                </div>
+                                <input type="range" id="moore-slider" min="0" max="6" value="0">
+                                <div class="flex justify-between text-xs text-gray-500 font-bold mt-2">
+                                    <span>1971</span><span>1980</span><span>1990</span><span>2000</span><span>2010</span><span>2020</span><span>2024</span>
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-indigo-50 border border-indigo-100 p-3 rounded-lg">
+                                    <div class="text-xs text-indigo-500 font-bold uppercase">Transistores</div>
+                                    <div id="moore-count" class="text-xl font-bold text-indigo-900 mt-1 truncate">2,300</div>
+                                </div>
+                                <div class="bg-cyan-50 border border-cyan-100 p-3 rounded-lg">
+                                    <div class="text-xs text-cyan-600 font-bold uppercase">Tamaño del Nodo</div>
+                                    <div id="moore-node" class="text-xl font-bold text-cyan-900 mt-1">10,000 nm</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Visualizador de oblea de silicio -->
+                        <div class="w-full md:w-1/2 flex flex-col items-center justify-center">
+                            <div class="w-64 h-64 bg-gray-300 rounded-xl p-2 shadow-lg border border-gray-400 relative">
+                                <div class="absolute -top-3 -right-3 bg-gray-800 text-white text-[0.6rem] px-2 py-1 rounded shadow-lg font-mono">Microscopio Electrónico</div>
+                                <div id="silicon-die" class="w-full h-full rounded-lg" style="background-size: 100px 100px;"></div>
+                            </div>
+                            <div class="mt-3 text-xs text-gray-500 italic text-center">Densidad visual de transistores simulada</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Módulo 2: Sintetizador FPGA (LUT) -->
+                <div class="bg-white rounded-2xl shadow-soft border border-emerald-100 p-6 relative">
+                    <div class="absolute -top-3.5 left-6 bg-gradient-to-r from-emerald-600 to-teal-500 text-white px-4 py-1 rounded-full font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                        Introducción a FPGA: Programando un LUT
+                    </div>
+
+                    <div class="flex justify-between items-end mt-4 mb-4 border-b border-gray-100 pb-3">
+                        <div class="w-2/3 pr-4">
+                            <p class="text-sm text-gray-600 text-justify">
+                                A diferencia de un CPU normal, un <strong>FPGA</strong> (Field Programmable Gate Array) no tiene compuertas lógicas fijas. Usa memorias llamadas <strong>LUT (Look-Up Tables)</strong> para simular <em>cualquier</em> circuito lógico.
+                            </p>
+                        </div>
+                        <div class="w-1/3 text-right">
+                            <div id="lut-mission-badge" class="inline-block px-4 py-2 bg-amber-100 border border-amber-300 text-amber-800 rounded-lg text-sm font-bold shadow-sm animate-pulse">
+                                🎯 Misión: Programa una compuerta XOR
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row gap-8 items-center justify-center bg-slate-50 p-6 rounded-xl border border-slate-200">
+                        <!-- Estructura del LUT -->
+                        <div class="bg-white border-2 border-slate-300 rounded-xl overflow-hidden shadow-md">
+                            <div class="bg-slate-800 text-white text-center py-2 font-bold text-sm tracking-widest border-b-2 border-slate-900">
+                                MEMORIA LUT (2 Entradas)
+                            </div>
+                            <table class="w-full text-center text-sm font-mono">
+                                <thead>
+                                    <tr class="bg-slate-200 text-slate-700">
+                                        <th class="py-2 px-4 border-r border-slate-300 w-16">In A</th>
+                                        <th class="py-2 px-4 border-r border-slate-300 w-16">In B</th>
+                                        <th class="py-2 px-4 w-24">Out Z (RAM)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-slate-100">
+                                        <td class="py-2">0</td><td class="py-2 border-r border-slate-200">0</td>
+                                        <td class="p-2"><button id="lut-btn-0" class="lut-btn lut-0 w-10 h-8 rounded border font-bold text-lg mx-auto block">0</button></td>
+                                    </tr>
+                                    <tr class="border-b border-slate-100 bg-slate-50">
+                                        <td class="py-2">0</td><td class="py-2 border-r border-slate-200">1</td>
+                                        <td class="p-2"><button id="lut-btn-1" class="lut-btn lut-0 w-10 h-8 rounded border font-bold text-lg mx-auto block">0</button></td>
+                                    </tr>
+                                    <tr class="border-b border-slate-100">
+                                        <td class="py-2">1</td><td class="py-2 border-r border-slate-200">0</td>
+                                        <td class="p-2"><button id="lut-btn-2" class="lut-btn lut-0 w-10 h-8 rounded border font-bold text-lg mx-auto block">0</button></td>
+                                    </tr>
+                                    <tr class="bg-slate-50">
+                                        <td class="py-2">1</td><td class="py-2 border-r border-slate-200">1</td>
+                                        <td class="p-2"><button id="lut-btn-3" class="lut-btn lut-0 w-10 h-8 rounded border font-bold text-lg mx-auto block">0</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Equivalencia visual -->
+                        <div class="flex flex-col items-center">
+                            <div class="text-3xl text-gray-400 mb-2">➡️</div>
+                            <div class="text-xs font-bold text-gray-500 uppercase">Equivale a:</div>
+                        </div>
+
+                        <div class="flex flex-col items-center bg-white p-5 rounded-xl border-2 border-dashed border-gray-300">
+                            <svg class="w-20 h-20 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                            <span id="gate-result-text" class="mt-2 font-bold text-gray-500 text-lg">Indefinido</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Columna Derecha: Análisis y Estado -->
+            <div class="w-full lg:w-[350px] flex flex-col gap-6">
+                <!-- Panel de Análisis Didáctico -->
+                <div class="bg-gradient-to-br from-indigo-50 to-cyan-50 rounded-2xl shadow-soft border border-indigo-100 p-6 flex-1 flex flex-col relative overflow-hidden">
+                    <div class="absolute right-0 top-0 opacity-5">
+                        <svg class="w-40 h-40 text-indigo-900 transform translate-x-10 -translate-y-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg>
+                    </div>
+                    
+                    <h2 class="text-md font-bold text-indigo-900 uppercase mb-4 flex items-center gap-2 relative z-10 border-b border-indigo-200 pb-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Registro de Análisis
+                    </h2>
+                    
+                    <div id="explanation-text" class="text-indigo-950 text-sm leading-relaxed overflow-y-auto text-justify relative z-10 bg-white/70 p-5 rounded-xl shadow-inner border border-white h-full">
+                        Bienvenido(a) al simulador.<br><br>
+                        <strong>Ley de Moore:</strong> Desplaza el control deslizante para observar el crecimiento exponencial del hardware en las últimas décadas.<br><br>
+                        <strong>FPGA:</strong> Modifica los botones de la tabla LUT para configurar el hardware. Al lograr la compuerta correcta, se activará la verificación.
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-indigo-200 flex justify-between items-center text-xs relative z-10">
+                        <span class="font-bold text-indigo-800 uppercase">Interacciones:</span>
+                        <span id="interaction-counter" class="bg-indigo-600 text-white px-3 py-1 rounded-full font-bold shadow-sm">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA DE EVALUACIÓN (QUIZ) -->
+        <div id="quiz-view" class="absolute inset-0 flex-col items-center justify-center p-6 gap-6 hidden transition-opacity duration-500 overflow-y-auto bg-gray-50/90 backdrop-blur-sm z-30">
+            <div class="w-full max-w-3xl bg-white rounded-2xl shadow-xl border border-indigo-100 p-8 relative mx-auto my-auto mt-10">
+                <div class="w-full bg-gray-100 rounded-full h-3 mb-6 overflow-hidden">
+                    <div id="quiz-progress" class="bg-indigo-600 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+
+                <div class="flex justify-between items-center mb-6">
+                    <span class="text-sm font-bold text-gray-400 uppercase tracking-widest">Pregunta <span id="q-current">1</span> de 10</span>
+                    <span class="text-sm font-bold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">Puntaje: <span id="quiz-score">0</span></span>
+                </div>
+
+                <div id="quiz-content">
+                    <h3 id="question-text" class="text-2xl font-bold text-gray-800 mb-8 text-center leading-relaxed">¿Cargando pregunta?</h3>
+                    <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+
+                <div id="quiz-result" class="hidden flex-col items-center justify-center py-8 text-center">
+                    <div class="w-24 h-24 bg-teal-100 rounded-full flex items-center justify-center mb-6 shadow-inner border-4 border-teal-50"><span class="text-5xl">🏆</span></div>
+                    <h2 class="text-3xl font-bold text-teal-800 mb-2">¡Evaluación Completada!</h2>
+                    <p class="text-gray-600 text-lg mb-8">Has obtenido <strong class="text-indigo-600 text-2xl mx-1" id="final-score-display">0/10</strong> correctas.</p>
+                    
+                    <button type="button" id="btnDownloadCert" class="px-8 py-4 bg-gradient-to-r from-teal-500 to-blue-600 hover:from-teal-400 hover:to-blue-500 text-white text-lg font-bold shadow-lg shadow-blue-500/30 hover:-translate-y-1 transition-all duration-300 rounded-xl flex items-center gap-3">
+                        Finalizar y Descargar Certificado PDF
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- ESTADO DE LA SIMULACIÓN ---
+        const simState = {
+            studentName: '',
+            startTime: null,
+            interactions: 0,
+            mooreIndex: 0,
+            lut: [0, 0, 0, 0], // Representa salidas Z para 00, 01, 10, 11
+            missionCompleted: false,
+            quizPhase: false,
+            quizScore: 0
+        };
+
+        // Datos de la Ley de Moore
+        const mooreData = [
+            { year: 1971, count: "2,300", node: "10,000 nm", size: 100 },
+            { year: 1982, count: "134,000", node: "1,500 nm", size: 40 },
+            { year: 1993, count: "3,100,000", node: "800 nm", size: 20 },
+            { year: 2000, count: "42,000,000", node: "180 nm", size: 10 },
+            { year: 2010, count: "1,170,000,000", node: "32 nm", size: 5 },
+            { year: 2020, count: "11,800,000,000", node: "5 nm", size: 2 },
+            { year: 2024, count: "90,000,000,000+", node: "3 nm (A17)", size: 1 } // Efecto visual sólido
+        ];
+
+        // --- DATOS DEL CUESTIONARIO (10 PREGUNTAS) ---
+        const quizData = [
+            { q: "¿Qué predice exactamente la Ley de Moore en la computación?", options: ["Que el internet será más rápido", "Que el número de transistores se duplica cada ~2 años", "Que los FPGAs reemplazarán a las CPUs", "Que el tamaño de las pantallas aumenta"], ans: 1 },
+            { q: "¿En qué unidad de medida se expresa típicamente el 'tamaño del nodo' de fabricación moderna (ej. 3 o 5)?", options: ["Micrómetros", "Milímetros", "Nanómetros", "Picómetros"], ans: 2 },
+            { q: "¿Qué significa el acrónimo FPGA?", options: ["Fast Processing Graphics Array", "Field Programmable Gate Array", "Floating Point Generation Area", "Frequency Programmed Gate Array"], ans: 1 },
+            { q: "A diferencia de un procesador común, ¿qué ventaja principal ofrece un FPGA?", options: ["Es más barato", "Se puede reconfigurar su hardware a nivel lógico tras ser fabricado", "No requiere electricidad", "Viene con Windows instalado"], ans: 1 },
+            { q: "¿Cuál es el bloque de construcción fundamental dentro de un FPGA que permite simular compuertas lógicas?", options: ["LUT (Look-Up Table)", "ALU (Arithmetic Logic Unit)", "Buses de Datos", "ROM estática"], ans: 0 },
+            { q: "Si configuras un LUT de 2 entradas con la salida [0, 1, 1, 0], ¿qué compuerta lógica estás simulando?", options: ["AND", "OR", "XOR", "NAND"], ans: 2 },
+            { q: "Según la historia, en la década de 1970 un chip contenía miles de transistores. Hoy en día, ¿de qué orden es la cantidad de transistores en un chip moderno?", options: ["Millones", "Cientos de miles", "Decenas de miles de millones", "Infinitos"], ans: 2 },
+            { q: "¿Qué problema físico amenaza el cumplimiento continuo de la Ley de Moore en la actualidad?", options: ["Falta de silicio en la tierra", "Efectos cuánticos (tunneling) y calor extremo al reducir el tamaño", "Lentitud del internet", "Imposibilidad de escribir más código"], ans: 1 },
+            { q: "¿Qué almacena físicamente un LUT en un FPGA?", options: ["Líneas de código C++", "Una tabla de verdad en una pequeña memoria RAM", "Programas ejecutables (.exe)", "Píxeles RGB"], ans: 1 },
+            { q: "Si la Ley de Moore dicta un crecimiento exponencial, ¿qué forma geométrica tendría una gráfica de Transistores vs Años?", options: ["Línea plana horizontal", "Línea recta ascendente diagonal", "Curva que se dispara rápidamente hacia arriba", "Círculo"], ans: 2 }
+        ];
+        let currentQuestionIndex = 0;
+        let isQuestionAnswered = false;
+
+        // --- ELEMENTOS DOM ---
+        const els = {
+            welcomeScreen: document.getElementById('welcome-screen'),
+            inputStudentName: document.getElementById('student-name'),
+            nameError: document.getElementById('name-error'),
+            btnEnter: document.getElementById('btn-enter'),
+            displayName: document.getElementById('display-name'),
+            studentBadge: document.getElementById('student-badge'),
+
+            mooreSlider: document.getElementById('moore-slider'),
+            mooreYear: document.getElementById('moore-year'),
+            mooreCount: document.getElementById('moore-count'),
+            mooreNode: document.getElementById('moore-node'),
+            siliconDie: document.getElementById('silicon-die'),
+
+            lutBtns: [document.getElementById('lut-btn-0'), document.getElementById('lut-btn-1'), document.getElementById('lut-btn-2'), document.getElementById('lut-btn-3')],
+            gateResultText: document.getElementById('gate-result-text'),
+            lutMissionBadge: document.getElementById('lut-mission-badge'),
+
+            explanation: document.getElementById('explanation-text'),
+            interactionCounter: document.getElementById('interaction-counter'),
+            btnNextAction: document.getElementById('btnNextAction'),
+            btnNextActionText: document.getElementById('btnNextActionText'),
+            btnNextActionIcon: document.getElementById('btnNextActionIcon'),
+            simView: document.getElementById('sim-view'),
+            quizView: document.getElementById('quiz-view'),
+
+            // Quiz DOM
+            qProgress: document.getElementById('quiz-progress'),
+            qCurrent: document.getElementById('q-current'),
+            qScore: document.getElementById('quiz-score'),
+            qContent: document.getElementById('quiz-content'),
+            qText: document.getElementById('question-text'),
+            optContainer: document.getElementById('options-container'),
+            qResult: document.getElementById('quiz-result'),
+            finalScoreDisplay: document.getElementById('final-score-display'),
+            btnDownloadCert: document.getElementById('btnDownloadCert')
+        };
+
+        // --- SISTEMA GENERAL ---
+        function incrementInteraction() {
+            simState.interactions++;
+            els.interactionCounter.innerText = simState.interactions;
+            els.interactionCounter.classList.add('scale-125', 'bg-indigo-400');
+            setTimeout(() => els.interactionCounter.classList.remove('scale-125', 'bg-indigo-400'), 200);
+        }
+
+        // --- LÓGICA MOORE ---
+        els.mooreSlider.addEventListener('input', (e) => {
+            const index = parseInt(e.target.value);
+            simState.mooreIndex = index;
+            const data = mooreData[index];
+            
+            els.mooreYear.innerText = data.year;
+            els.mooreCount.innerText = data.count;
+            els.mooreNode.innerText = data.node;
+            
+            // Alterar la densidad de los puntos de fondo simulando transistores
+            els.siliconDie.style.backgroundSize = `${data.size}px ${data.size}px`;
+            
+            els.explanation.innerHTML = `<strong class="text-blue-700 block mb-2 border-b border-blue-200 pb-1">Análisis: Ley de Moore</strong>Viajamos al año <strong>${data.year}</strong>.<br><br>El tamaño de cada transistor se redujo a <strong>${data.node}</strong>, permitiendo integrar <strong class="text-blue-700">${data.count}</strong> componentes en un solo chip.<br><br>Observa en el visor cómo la densidad aumenta drásticamente (crecimiento exponencial).`;
+            incrementInteraction();
+        });
+
+        // --- LÓGICA FPGA LUT ---
+        function checkLUT() {
+            const pattern = simState.lut.join('');
+            let gateName = "Indefinido";
+            let color = "text-gray-500";
+            
+            if(pattern === "0000") gateName = "Siempre 0";
+            else if(pattern === "1111") gateName = "Siempre 1";
+            else if(pattern === "0001") gateName = "Compuerta AND";
+            else if(pattern === "0111") gateName = "Compuerta OR";
+            else if(pattern === "0110") {
+                gateName = "Compuerta XOR";
+                color = "text-emerald-600";
+                if(!simState.missionCompleted) {
+                    simState.missionCompleted = true;
+                    els.lutMissionBadge.classList.replace('bg-amber-100', 'bg-emerald-100');
+                    els.lutMissionBadge.classList.replace('text-amber-800', 'text-emerald-800');
+                    els.lutMissionBadge.classList.replace('border-amber-300', 'border-emerald-300');
+                    els.lutMissionBadge.classList.remove('animate-pulse');
+                    els.lutMissionBadge.innerHTML = `✅ ¡Hardware Sintetizado!`;
+                    els.btnNextAction.classList.add('animate-bounce');
+                }
+            }
+            else if(pattern === "1001") gateName = "Compuerta XNOR";
+            else if(pattern === "1110") gateName = "Compuerta NAND";
+            else if(pattern === "1000") gateName = "Compuerta NOR";
+
+            els.gateResultText.innerText = gateName;
+            els.gateResultText.className = `mt-2 font-bold text-lg ${color}`;
+
+            els.explanation.innerHTML = `<strong class="text-emerald-700 block mb-2 border-b border-emerald-200 pb-1">Análisis: Memoria LUT (FPGA)</strong>Has modificado la tabla de verdad en la memoria RAM del LUT a: <strong>[${pattern}]</strong>.<br><br>El hardware del FPGA se ha reconfigurado internamente. Ahora, este bloque lógico se comporta exactamente como una <strong class="${color}">${gateName}</strong>.`;
+        }
+
+        els.lutBtns.forEach((btn, idx) => {
+            btn.addEventListener('click', () => {
+                simState.lut[idx] = simState.lut[idx] === 0 ? 1 : 0;
+                btn.innerText = simState.lut[idx];
+                if(simState.lut[idx] === 1) { btn.classList.replace('lut-0', 'lut-1'); }
+                else { btn.classList.replace('lut-1', 'lut-0'); }
+                incrementInteraction();
+                checkLUT();
+            });
+        });
+
+
+        // --- AUTENTICACIÓN ---
+        function enterSimulator() {
+            const name = els.inputStudentName.value.trim();
+            if (name === "") { els.nameError.classList.remove('hidden'); } 
+            else {
+                simState.studentName = name; simState.startTime = new Date(); simState.interactions = 0;
+                els.nameError.classList.add('hidden');
+                els.welcomeScreen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => els.welcomeScreen.classList.add('hidden'), 500);
+                els.displayName.innerText = simState.studentName;
+                els.studentBadge.classList.remove('hidden'); els.studentBadge.classList.add('flex');
+                
+                // Initialize default text
+                els.explanation.innerHTML = `Bienvenido(a), <strong class="text-indigo-700">${simState.studentName}</strong>.<br><br>Mueve el deslizador temporal de la Ley de Moore o haz clic en los botones del LUT para observar cómo se reconfigura el hardware.`;
+            }
+        }
+        els.btnEnter.addEventListener('click', enterSimulator);
+        els.inputStudentName.addEventListener('keypress', (e) => { if(e.key === 'Enter'){ e.preventDefault(); enterSimulator(); } });
+
+        // --- TRANSICIÓN A QUIZ ---
+        els.btnNextAction.addEventListener('click', () => {
+            if (!simState.quizPhase) {
+                simState.quizPhase = true;
+                els.simView.classList.add('hidden'); els.quizView.classList.remove('hidden'); els.quizView.classList.add('flex');
+                els.btnNextActionText.innerText = "Volver a Práctica";
+                els.btnNextActionIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>`;
+                if(currentQuestionIndex < quizData.length) { renderQuestion(); }
+            } else {
+                simState.quizPhase = false;
+                els.quizView.classList.add('hidden'); els.quizView.classList.remove('flex'); els.simView.classList.remove('hidden');
+                els.btnNextActionText.innerText = "Siguiente: Evaluación";
+                els.btnNextActionIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path>`;
+            }
+        });
+
+        // --- CUESTIONARIO ---
+        function renderQuestion() {
+            isQuestionAnswered = false;
+            const q = quizData[currentQuestionIndex];
+            els.qCurrent.innerText = currentQuestionIndex + 1;
+            els.qProgress.style.width = `${(currentQuestionIndex / quizData.length) * 100}%`;
+            els.qText.innerText = q.q;
+            els.optContainer.innerHTML = '';
+
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-option w-full p-4 bg-white border-2 border-gray-200 rounded-xl text-left font-bold text-gray-700 text-[1.1rem] flex items-center gap-3';
+                const letter = String.fromCharCode(65 + idx);
+                btn.innerHTML = `<span class="bg-gray-100 text-gray-500 w-8 h-8 rounded flex items-center justify-center text-sm">${letter}</span> <span>${opt}</span>`;
+                btn.addEventListener('click', () => handleAnswer(idx, btn, q.ans));
+                els.optContainer.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selectedIndex, btnElement, correctIndex) {
+            if(isQuestionAnswered) return;
+            isQuestionAnswered = true;
+            const buttons = els.optContainer.querySelectorAll('button');
+            
+            if(selectedIndex === correctIndex) {
+                btnElement.classList.add('quiz-correct');
+                simState.quizScore++;
+                els.qScore.innerText = simState.quizScore;
+            } else {
+                btnElement.classList.add('quiz-wrong');
+                buttons[correctIndex].classList.add('quiz-correct');
+            }
+            buttons.forEach(b => { b.style.cursor = 'default'; });
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < quizData.length) { renderQuestion(); } 
+                else { finishQuiz(); }
+            }, 1800);
+        }
+
+        function finishQuiz() {
+            els.qProgress.style.width = '100%';
+            els.qContent.classList.add('hidden');
+            els.qResult.classList.remove('hidden'); els.qResult.classList.add('flex');
+            els.finalScoreDisplay.innerText = `${simState.quizScore}/10`;
+            els.btnNextAction.classList.add('hidden');
+        }
+
+        // --- DESCARGA DE CERTIFICADO ---
+        function downloadCertificate() {
+            const originalText = els.btnDownloadCert.innerHTML;
+            els.btnDownloadCert.innerHTML = "Procesando PDF...";
+            
+            const endTime = new Date();
+            const timeDiff = Math.floor((endTime - simState.startTime) / 1000); 
+            const minutes = Math.floor(timeDiff / 60);
+            const seconds = timeDiff % 60;
+            
+            const certHTML = `
+                <div style="width: 1056px; height: 816px; background-color: #ffffff; padding: 40px; box-sizing: border-box; font-family: 'Times New Roman', Times, serif; color: #1e293b; position: relative; overflow: hidden;">
+                    <div style="border: 8px solid #0369a1; border-radius: 12px; width: 100%; height: 100%; padding: 40px; box-sizing: border-box; text-align: center; position: relative; background-color: #ffffff;">
+                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.04; font-size: 250px; z-index: 1;">🔬</div>
+                        <div style="position: relative; z-index: 10;">
+                            <h1 style="color: #0369a1; font-size: 3.2em; text-transform: uppercase; margin-top: 10px; margin-bottom: 5px; letter-spacing: 2px;">Certificado de Laboratorio</h1>
+                            <h2 style="color: #475569; font-size: 1.6em; margin-bottom: 25px; font-weight: normal;">Ley de Moore y Arquitectura FPGA</h2>
+                            <p style="font-size: 1.3em; color: #475569; margin-bottom: 5px;">Se otorga el presente certificado a:</p>
+                            <div style="font-size: 2.6em; font-weight: bold; color: #0f172a; margin: 15px 0; border-bottom: 2px solid #0ea5e9; display: inline-block; padding-bottom: 5px;">${simState.studentName}</div>
+                            <p style="font-size: 1.25em; max-width: 800px; margin: 15px auto 0; line-height: 1.5;">Por haber interactuado exitosamente con la simulación histórica del escalado de semiconductores (Ley de Moore) y haber demostrado habilidades prácticas en la síntesis lógica mediante programación de memoria LUT en FPGAs.</p>
+                            
+                            <div style="text-align: left; margin: 30px auto; max-width: 700px; font-size: 1.25em; line-height: 1.6; background-color: #f0f9ff; padding: 25px 35px; border-radius: 8px; border-left: 6px solid #0284c7;">
+                                <strong style="color: #0c4a6e; font-size: 1.1em; display: block; margin-bottom: 10px;">Métricas Finales de Laboratorio:</strong>
+                                • <b>Fecha de finalización:</b> ${endTime.toLocaleDateString('es-CO')} a las ${endTime.toLocaleTimeString('es-CO')}<br>
+                                • <b>Tiempo de ejecución interactiva:</b> ${minutes} minutos y ${seconds} segundos<br>
+                                • <b>Análisis y Configuración de Hardware:</b> ${simState.interactions} ciclos validados.<br>
+                                • <b style="color: #0369a1;">Puntaje en Evaluación Teórica:</b> ${simState.quizScore}/10 respuestas correctas.
+                            </div>
+                            
+                            <div style="margin-top: 35px; font-size: 1.1em; color: #64748b;">
+                                <div style="border-top: 2px solid #94a3b8; width: 350px; margin: 0 auto; padding-top: 15px;">
+                                    <div style="font-weight: bold; color: #1e293b; font-size: 1.2em;">Aslin Gonzalo Botello Plata</div>
+                                    <div style="font-size: 0.9em; margin-top: 5px;">Autoría y Diseño Pedagógico</div>
+                                    <div style="font-size: 0.9em; margin-top: 2px; font-weight: bold;">Universidad de La Guajira</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const opt = {
+                margin:       0,
+                filename:     `Certificado_Moore_FPGA_${simState.studentName.replace(/\s+/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 1 },
+                html2canvas:  { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+                jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' }
+            };
+
+            html2pdf().set(opt).from(certHTML).save().then(() => {
+                els.btnDownloadCert.innerHTML = originalText;
+            }).catch(err => {
+                console.error(err);
+                els.btnDownloadCert.innerHTML = "Error, intentar de nuevo";
+            });
+        }
+        els.btnDownloadCert.addEventListener('click', downloadCertificate);
+
+    </script>
+</body>
+</html>
